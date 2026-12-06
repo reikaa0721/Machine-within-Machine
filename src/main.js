@@ -7,7 +7,7 @@ import {compile} from './compiler.js';
 import {assemble} from './assembler.js';
 import {apps} from './apps.js';
 import {sample,asmSample} from './examples.js';
-import {FlipFlop,ripple} from './logic.js';
+import {FlipFlop,ripple,mux,decoder,equalWord,alu} from './logic.js';
 import {IO,USER,SCREEN_W,SCREEN_H,disassemble,hex} from './isa.js';
 
 const {$, $$}= { $:selector=>document.querySelector(selector), $$:selector=>[...document.querySelectorAll(selector)] };
@@ -19,7 +19,8 @@ const artifacts={};
 let active='overview',traceStage=0,traceArtifact=null,menuOpen=false,traceOffset=0;
 let memoryAddress=USER,memoryFormat='hex';
 let circuit='gate',gate='XOR',a=0,b=1,phase=0,adderA=9,adderB=6,subtract=false;
-let d=0,clock=0,q=0,flip=new FlipFlop();
+let d=0,clock=0,q=0,flip=new FlipFlop(),select=0;
+let snapshot=null;
 let terminalInput='', appSelected=null;
 const routes={overview:views.overview,logic:views.logic,cpu:views.cpu,memory:views.memory,assembly:()=>views.editor('assembly',sources.assembly),
   loom:()=>views.editor('loom',sources.loom),trace:views.trace,terminal:views.terminal,apps:views.applications,docs:views.docs};
@@ -67,6 +68,7 @@ function runProgram(program,breakAtEntry=false) {
   machine.load(program,breakAtEntry);
   traceArtifact=program;
   traceOffset=0;
+  snapshot=null;
 }
 function build(kind,run=false) {
   const source=sources[kind];
@@ -134,7 +136,7 @@ function renderTrace() {
   const image=traceArtifact;
   if(traceStage===4) {
     target.innerHTML=panel('CPU state','<div data-field="pipeline" class="pipeline"></div><div data-field="cpuSummary" class="readouts"></div><div data-field="registers" class="registers"></div>')+
-      panel('User instruction trace','<div class="table-scroll" data-field="userTrace"></div>');
+      panel('User instruction trace','<div data-field="snapshot"></div><div class="table-scroll" data-field="userTrace"></div>','<span class="micro">SELECT A CYCLE TO INSPECT</span>');
   } else if(traceStage===5) {
     target.innerHTML=panel('Gate signals','<div data-field="userAlu"></div>','<span class="micro">LAST USER ALU OPERATION</span>');
   } else if(!image) {
@@ -161,6 +163,10 @@ function renderLab() {
     view=views.labAdder(adderA,adderB,phase,subtract,{...result,bits});
   }
   if(circuit==='latch') view=views.labLatch(d,clock,q);
+  if(circuit==='routing') view=views.labRoutes(a,b,select,{
+    selected:mux(a,b,select),lines:decoder((a<<1)|b,2),equal:equalWord(a,b),
+    less:ripple(a,b,true).carry^1,shifted:alu('SHL',(a<<1)|b,select).value
+  });
   $('#lab-content').innerHTML=view;
 }
 function readTerminal() {
@@ -196,11 +202,32 @@ function formatWord(word) {
   if(memoryFormat==='char') return word>=32&&word!==127?escape(String.fromCharCode(word)):'·';
   return hex(word);
 }
-function ioEvents(entries,limit) {
+function sourceFor(pc) {
+  const image=machine.program;
+  const row=image?.listing.find(row=>row.address===pc);
+  const line=row?.sourceLine??row?.line;
+  return {line,text:line?image.source.split('\n')[line-1]:null};
+}
+function ioEvents(entries,limit,user=false) {
   const visible=entries.filter(entry=>entry.events.length).slice(-limit).reverse();
   if(!visible.length) return '<div class="note">No clock events yet.</div>';
-  return table(['CYCLE','PHASE','PC','CONTROL','ADDR / DATA'],visible.map(entry=>({cells:[entry.cycle,entry.stage,hex(entry.pc),entry.events.map(event=>event.control).join(' · '),
-    entry.events.map(event=>event.message?escape(event.message):(event.address===undefined?'':hex(event.address)+' : ')+hex(event.value??0)).join(' · ')]})));
+  const headers=['CYCLE','PHASE','PC','CONTROL','ADDR / DATA'];
+  if(user) headers.push('SOURCE');
+  return table(headers,visible.map(entry=>{
+    const cycle=user?`<button class="breakpoint" data-action="snapshot" data-value="${entry.cycle}" aria-label="Inspect cycle ${entry.cycle}">${entry.cycle}</button>`:entry.cycle;
+    const cells=[cycle,entry.stage,hex(entry.pc),entry.events.map(event=>event.control).join(' · '),
+      entry.events.map(event=>event.message?escape(event.message):(event.address===undefined?'':hex(event.address)+' : ')+hex(event.value??0)).join(' · ')];
+    if(user) cells.push(sourceFor(entry.pc).line??'—');
+    return {cells,style:snapshot?.cycle===entry.cycle?'selected':''};
+  }));
+}
+function snapshotView() {
+  if(!snapshot) return '<div class="note">Select a recorded clock cycle for its source line and register snapshot.</div>';
+  const {line,text}=sourceFor(snapshot.pc);
+  const source=line?'LINE '+line+'  '+text.trim():disassemble(snapshot.word,snapshot.operand);
+  return '<div class="note mono">CYCLE '+snapshot.cycle+' / '+snapshot.stage+' · '+escape(source)+'</div>'+
+    '<div class="registers">'+snapshot.regs.map((value,i)=>valBox('R'+i,hex(value))).join('')+
+    valBox('SP',hex(snapshot.sp))+valBox('FLAGS Z C N V',[0,1,2,3].map(i=>(snapshot.flags>>>i)&1).join(' '))+'</div>';
 }
 function setField(el,value,asText=false) {
   if(el.dataset.last===value) return;
@@ -211,7 +238,7 @@ function setField(el,value,asText=false) {
   } else {
     const focused=el.contains(document.activeElement)?document.activeElement:null;
     el.innerHTML=value;
-    if(focused?.dataset.action==='breakpoint') el.querySelector('[data-value="'+focused.dataset.value+'"]')?.focus({preventScroll:true});
+    if(focused?.dataset.value) el.querySelector('[data-action="'+focused.dataset.action+'"][data-value="'+focused.dataset.value+'"]')?.focus({preventScroll:true});
   }
 }
 function update() {
@@ -231,7 +258,8 @@ function update() {
     if(field==='cpuSummary') value=[['PC',hex(cpu.pc)],['IR',hex(cpu.ir)],['SP',hex(cpu.sp)],['FLAGS Z C N V',[0,1,2,3].map(i=>(cpu.flags>>>i)&1).join(' ')],['CYCLES',cpu.cycles],['RETIRED',cpu.retired]].map(row=>valBox(...row)).join('')+
       (cpu.fault?'<div class="fault">'+escape(cpu.fault)+'</div>':'');
     if(field==='bus') value=ioEvents(cpu.trace,14);
-    if(field==='userTrace') value=ioEvents(machine.userTrace,24);
+    if(field==='userTrace') value=ioEvents(machine.userTrace,24,true);
+    if(field==='snapshot') value=snapshotView();
     if(field==='alu'||field==='userAlu') value=alumark(field==='alu'?cpu.lastALU:machine.lastUserALU);
     if(field==='traceListing') value=listing(traceArtifact,traceOffset);
     if(field==='instructions') {
@@ -282,7 +310,7 @@ document.addEventListener('click',event=>{
     document.body.classList.toggle('menu-open',menuOpen);
     el.setAttribute('aria-expanded',String(menuOpen));
   }
-  if(action==='reset') machine.boot();
+  if(action==='reset') {machine.boot();snapshot=null;}
   if(action==='run') machine.resume();
   if(action==='pause') machine.pause();
   if(action==='step'||action==='tick') machine.step(action==='tick');
@@ -290,6 +318,7 @@ document.addEventListener('click',event=>{
   if(action==='propagate') {phase=Math.min(phase+1,circuit==='gate'?2:4);renderLab();}
   if(action==='input-a') {a^=1;phase=0;renderLab();}
   if(action==='input-b') {b^=1;phase=0;renderLab();}
+  if(action==='routing-select') {select^=1;renderLab();}
   if(action==='adder-mode') {subtract=!subtract;phase=0;renderLab();}
   if(action==='flip-clock'||action==='flip-d') {
     if(action==='flip-clock') clock^=1; else d^=1;
@@ -299,6 +328,7 @@ document.addEventListener('click',event=>{
   if(action==='example') {$('#source').value=initialSource[active];$('#source').dispatchEvent(new Event('input',{bubbles:true}));}
   if(action==='trace-example'||action==='trace-break') traceProgram(action==='trace-example',action==='trace-break');
   if(action==='trace-stage') {traceStage=Number(value);renderTrace();}
+  if(action==='snapshot') snapshot=machine.userTrace.find(entry=>entry.cycle===Number(value))??null;
   if(action==='breakpoint') {
     const address=Number(value);
     if(machine.breakpoints.has(address)) machine.breakpoints.delete(address);else machine.breakpoints.add(address);

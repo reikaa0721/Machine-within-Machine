@@ -82,7 +82,7 @@ export class Workstation {
     requestAnimationFrame(this.frame);
     if(!this.running) return;
     const start=performance.now();
-    const batch=Math.max(1,Math.floor(this.speed*(now-(this.previous??now-16))/16));
+    const batch=Math.max(1,Math.floor(this.speed*Math.min(32,now-(this.previous??now-16))/16));
     this.previous=now;
     for(let i=0;i<batch;i++) {
       if(this.cpu.halted || (this.cpu.waiting&&!this.hw.queue.length)) {this.running=false;break;}

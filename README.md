@@ -2,6 +2,8 @@
 
 MWM-16 是一台在浏览器内运行的原创 16 位计算机。从门级加法器、触发器和控制译码，到 ROM 操作系统、Loom 编译器及原生应用，所有程序都在同一虚拟 CPU 上执行。
 
+[打开工作台](https://machine-within-machine.vercel.app/)
+
 ## 运行
 
 需要 Node.js 22.12 或更新版本。开发采用 Node.js 24 和 npm。

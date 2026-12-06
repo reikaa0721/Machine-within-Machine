@@ -45,7 +45,7 @@ export const overview=()=>`
       <div class="eyebrow"><i></i> MWM-16 <span class="eyeline"></span> SYSTEM OVERVIEW</div>
       <h1>MACHINE<br>WITHIN<br>MACHINE<span>.</span></h1>
       <div class="hero-cn" lang="zh">机器中的机器</div>
-      <p>A working 16-bit computer built from logic gates. Write code, boot the OS, and follow every signal down to the silicon.</p>
+      <p>A working 16-bit computer built from logic gates. Write code, boot the OS, and follow computation down to individual gate signals.</p>
       <div class="hero-actions">${link('Launch terminal','terminal','primary','terminal')}${link('Trace a program','trace','outline','trace')}</div>
     </div>
     ${board}
@@ -75,7 +75,7 @@ export const memory=()=>sectionTitle('LAYER 05 / VIRTUAL HARDWARE','Memory','Ins
 `;
 
 export const logic=()=>sectionTitle('LAYERS 01–02 / BOOLEAN LOGIC','Logic Lab','Switch inputs and advance propagation through the same primitives used by the CPU.')+`
-  <div class="tab-strip" role="group" aria-label="Circuit"><button data-action="circuit" data-value="gate">Logic gates</button><button data-action="circuit" data-value="adder">Ripple adder</button><button data-action="circuit" data-value="latch">D flip-flop</button></div>
+  <div class="tab-strip" role="group" aria-label="Circuit"><button data-action="circuit" data-value="gate">Logic gates</button><button data-action="circuit" data-value="adder">Ripple adder</button><button data-action="circuit" data-value="latch">D flip-flop</button><button data-action="circuit" data-value="routing">Routing &amp; comparison</button></div>
   <div id="lab-content"></div>`;
 export const labGate=(name,a,b,phase)=>`
   <div class="monitor-grid">
@@ -88,6 +88,12 @@ export const labAdder=(a,b,num,sub,result)=>panel('Four-bit ripple carry',`
   <div class="lab-controls"><label class="control">A <input id="adder-a" type="number" min="0" max="15" value="${a}"></label><label class="control">B <input id="adder-b" type="number" min="0" max="15" value="${b}"></label>${button(sub?'Subtract':'Add','adder-mode','outline')}${button('Propagate bit','propagate','primary','step')}</div>
   <div class="carry-chain">${result.bits.map((s,i)=>`<div class="carry-cell ${i<num?'energized':''}"><span>BIT ${i}</span><strong>${i<num?s.sum:'·'}</strong><small>${i<num?`${s.a} + ${s.b} + C${s.carryIn} → C${s.carry}`:'AWAITING CARRY'}</small></div>`).join('')}</div><div class="note mono">RESULT ${num===4?result.value:'—'} · CARRY ${num===4?result.carry:'—'} · OVERFLOW ${num===4?result.overflow:'—'}</div>
 `);
+export const labRoutes=(a,b,select,outputs)=>`
+  <div class="monitor-grid">
+    ${panel('Multiplexer & decoder',`<div class="lab-controls">${button('A = '+a,'input-a',a?'bit on':'bit')}${button('B = '+b,'input-b',b?'bit on':'bit')}${button('S = '+select,'routing-select',select?'bit on':'bit')}</div>
+    <div class="readouts"><div class="readout"><span>MUX / Q</span><strong>${outputs.selected}</strong></div>${outputs.lines.map((value,i)=>`<div class="readout ${value?'active-wire':''}"><span>DECODER / Y${i}</span><strong>${value}</strong></div>`).join('')}</div><div class="note">S selects the MUX input. A and B select one decoder output.</div>`)}
+    ${panel('Comparator & shifter',`<div class="readouts"><div class="readout"><span>A = B</span><strong>${outputs.equal}</strong></div><div class="readout"><span>A &lt; B</span><strong>${outputs.less}</strong></div><div class="readout"><span>AB &lt;&lt; S</span><strong>${hex(outputs.shifted)}</strong></div></div><div class="note">The comparator uses gate equality and the subtraction carry. The shifter routes the two input bits as one word.</div>`)}
+  </div>`;
 export const labLatch=(d,clock,q)=>panel('Rising-edge D flip-flop',`<div class="gate-diagram"><div class="signal-inputs">${button('D = '+d,'flip-d',d?'bit on':'bit')}${button('CLK = '+clock,'flip-clock',clock?'bit on':'bit')}</div><div class="signal-wire energized"></div><div class="gate-block">D → Q</div><div class="signal-wire ${q?'energized':''}"></div><div class="signal-out">Q<strong>${q}</strong></div></div><div class="note">The master latch opens with CLK low. The output captures the master on a low-to-high transition.</div>`);
 
 export const editor=(kind,source)=>sectionTitle(kind==='loom'?'LAYER 07 / COMPILER':'LAYER 06 / ASSEMBLER',kind==='loom'?'Loom Editor':'Assembly Workbench',kind==='loom'?'Compile a typed program to native MWM-16 instructions and run it through Monitor OS.':'Assemble symbolic instructions into machine words, then inspect and execute them.')+`

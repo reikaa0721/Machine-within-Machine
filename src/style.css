@@ -283,3 +283,4 @@ main {max-width:1730px;margin-left:var(--sidebar);padding:31px 32px 44px;outline
   .app-card p {min-height:0}
 }
 @media(prefers-reduced-motion:reduce) {*,*::before,*::after {animation:none!important;scroll-behavior:auto!important}}
+.readout.active-wire {background:#e5f5b2;border-color:#9bbd43}

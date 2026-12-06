@@ -56,7 +56,13 @@ try {
   await desktop.getByRole('button',{name:'D = 0'}).click();
   await desktop.getByRole('button',{name:'CLK = 0'}).click();
   assert.equal(await desktop.locator('.signal-out strong').textContent(),'1');
-  console.log('PASS gate propagation, ripple adder and rising edge');
+  await desktop.getByRole('button',{name:'Routing & comparison'}).click();
+  assert.equal(await desktop.locator('.active-wire span').textContent(),'DECODER / Y3');
+  await desktop.getByRole('button',{name:'B = 1'}).click();
+  assert.equal(await desktop.locator('.active-wire span').textContent(),'DECODER / Y2');
+  await desktop.getByRole('button',{name:'S = 0'}).click();
+  assert.equal(await desktop.locator('.readout strong').first().textContent(),'0');
+  console.log('PASS gate propagation, ripple adder, rising edge, MUX and decoder');
 
   await navigation.getByRole('link',{name:'Loom Editor'}).click();
   await desktop.getByRole('textbox',{name:'Loom source'}).fill('fn main() { print(missing); }');
@@ -79,6 +85,8 @@ try {
   await contains(desktop.locator('.pipeline .current'),'DECODE');
   await desktop.getByRole('button',{name:'Run',exact:true}).click();
   await contains(desktop.locator('#status'),'READY');
+  await desktop.getByRole('button',{name:/Inspect cycle/}).first().click();
+  await contains(desktop.locator('[data-field=snapshot]'),'CYCLE');
   await desktop.getByRole('button',{name:'Gate signals'}).click();
   await desktop.getByRole('columnheader',{name:'CARRY IN'}).waitFor();
   assert.equal(await desktop.locator('.data-table tbody tr').count(),16);
