@@ -3,6 +3,7 @@ import {apps} from './apps.js';
 import {ISA,hex} from './isa.js';
 import {gates} from './logic.js';
 import {fieldGuide,additionLesson} from './guide.js';
+import './silicon.js';
 
 export const escape=text=>String(text??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 export const button=(label,action,style='',glyph='')=>`<button type="button" class="button ${style}" data-action="${action}">${glyph?icon(glyph):''}${label}</button>`;
@@ -26,17 +27,13 @@ export const shell=()=>`
   <main id="workspace" tabindex="-1"></main>
 `;
 
-const board=`<div class="board" aria-label="MWM-16 处理器封装示意图">
-  <div class="board-top"><span>图 01 <b>/</b> 处理器核心</span><span>MWM–16</span></div>
-  <div class="board-cross cross-tl">+</div><div class="board-cross cross-tr">+</div><div class="board-cross cross-bl">+</div><div class="board-cross cross-br">+</div>
-  <div class="board-wires" aria-hidden="true">${Array.from({length:14},(_,i)=>`<i style="--i:${i}"></i>`).join('')}</div>
-  <div class="chip-package">
-    ${['t','r','b','l'].map(side=>`<div class="pins pins-${side}">${'<i></i>'.repeat(12)}</div>`).join('')}
-    <div class="chip-die"><div class="chip-mark"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div><strong>MWM–16</strong><small>串行进位核心 · 修订 01</small></div>
-    <i class="chip-index"></i>
-  </div>
-  <div class="board-bottom"><span><i></i> <b data-field="modeLabel">快速路径</b></span><span>16 位 / 64K 字</span></div>
-</div>`;
+const board=`<mwm-board class="board" role="group" aria-label="MWM-16 处理器封装示意图">
+  <canvas class="board-render" aria-hidden="true"></canvas>
+  <div class="board-top"><span><b>+</b> 处理器封装示意</span><button class="board-zoom" type="button" aria-pressed="false">${icon('chip')} 芯片特写</button></div>
+  <div class="board-anchor anchor-tl" aria-hidden="true"></div><div class="board-anchor anchor-tr" aria-hidden="true"></div>
+  <div class="board-anchor anchor-bl" aria-hidden="true"></div><div class="board-anchor anchor-br" aria-hidden="true"></div>
+  <div class="board-bottom"><span><i></i><b data-field="modeLabel">快速路径</b></span><span>周期 <b data-field="cycles">0</b></span></div>
+</mwm-board>`;
 
 const consoleBody=`<div class="console-screen"><pre data-field="terminal"></pre></div>`;
 const stat=(key,value,sub)=>`<div class="spec"><span>${key}</span><strong>${value}</strong><small>${sub}</small></div>`;
@@ -47,7 +44,7 @@ export const overview=()=>`
       <h1>机器中的<br>机器<span>.</span></h1>
       <div class="hero-cn" lang="en">MACHINE WITHIN MACHINE</div>
       <p>在浏览器里运行一台 16 位计算机。写下一行加法，跟着真实指令和电路信号，看它怎样算出答案。</p>
-      <div class="hero-actions">${link('打开终端','terminal','primary','terminal')}${link('追踪一次计算','trace','outline','trace')}</div>
+      <div class="hero-actions">${link('打开终端','terminal','outline','terminal')}${link('追踪一次计算','trace','primary','trace')}</div>
     </div>
     ${board}
   </section>

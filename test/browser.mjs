@@ -32,8 +32,43 @@ try {
   await desktop.getByRole('heading',{name:/机器中的/}).waitFor();
   await contains(desktop.locator(terminal),'ROM 启动完成');
   await desktop.evaluate(()=>document.fonts.ready);
+  const board=desktop.getByRole('group',{name:'MWM-16 处理器封装示意图'});
+  const boardCanvas=board.locator('canvas');
+  await desktop.waitForFunction(()=>{
+    const canvas=document.querySelector('.board-render');
+    return canvas?.getContext('2d').getImageData(canvas.width>>1,canvas.height>>1,1,1).data[3]>0;
+  });
+  const movingFrame=await boardCanvas.evaluate(canvas=>canvas.toDataURL());
+  await desktop.waitForFunction(previous=>document.querySelector('.board-render').toDataURL()!==previous,movingFrame,{polling:100});
+  await desktop.emulateMedia({reducedMotion:'reduce'});
+  const frames=()=>boardCanvas.evaluate(async canvas=>{
+    const wait=()=>new Promise(resolve=>{
+      let count=0;
+      const next=()=>++count===8?resolve():requestAnimationFrame(next);
+      requestAnimationFrame(next);
+    });
+    await wait();
+    const before=canvas.toDataURL();
+    await wait();
+    return [before,canvas.toDataURL()];
+  });
+  const [still,afterStill]=await frames();
+  assert.equal(still,afterStill);
+  assert.equal(await board.evaluate(element=>getComputedStyle(element).animationName),'none');
+  const zoom=board.getByRole('button',{name:'芯片特写'});
+  await zoom.press('Enter');
+  assert.equal(await zoom.getAttribute('aria-pressed'),'true');
+  const [closeup,afterCloseup]=await frames();
+  assert.notEqual(closeup,still);
+  assert.equal(closeup,afterCloseup);
+  await zoom.press('Enter');
   await noOverflow(desktop);
-  if(results) await desktop.screenshot({path:results+'/desktop.png',fullPage:true});
+  if(results) {
+    await zoom.blur();
+    await desktop.screenshot({path:results+'/desktop.png',fullPage:true});
+  }
+  await desktop.emulateMedia({reducedMotion:'no-preference'});
+  console.log('PASS animated processor, keyboard zoom and reduced-motion rendering');
   const navigation=desktop.getByRole('navigation',{name:'工作台导航'});
   await desktop.getByRole('link',{name:'打开终端'}).click();
   await submit(desktop,'help');
@@ -156,6 +191,11 @@ try {
   await contains(mobile.locator(terminal),'ROM 启动完成');
   await noOverflow(mobile);
   if(results) await mobile.screenshot({path:results+'/mobile.png',fullPage:true});
+  const touchZoom=mobile.getByRole('button',{name:'芯片特写'});
+  await touchZoom.tap();
+  assert.equal(await touchZoom.getAttribute('aria-pressed'),'true');
+  await touchZoom.tap();
+  assert.equal(await touchZoom.getAttribute('aria-pressed'),'false');
   await mobile.getByRole('button',{name:'展开或收起导航'}).tap();
   await mobile.getByRole('link',{name:'原生应用',exact:true}).tap();
   await mobile.getByRole('button',{name:'运行 贪吃蛇'}).tap();
