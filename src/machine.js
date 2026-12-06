@@ -1,4 +1,4 @@
-import {alu,bit,decoder,Register,mask} from './logic.js';
+import {alu,bit,decoder,Register,ripple,mask} from './logic.js';
 import {decode,binaryALU,hex,USER,ROM_END,STACK_TOP,STACK_LOW,IO,SCREEN_W,SCREEN_H} from './isa.js';
 
 export class Hardware {
@@ -121,9 +121,9 @@ export class CPU {
           this.operand=this.read(this.address+1,'FETCH');
           break;
         case 1: {
-          this.ins=decode(this.ir,this.operand);
-          const select=this.mode==='gates'?decoder(this.ir>>>8,8):null;
-          if(!this.ins|| (select&&!select[this.ins.code])) throw new Error('Illegal opcode '+hex(this.ir>>>8,2));
+          const opcode=this.mode==='gates'?decoder(this.ir>>>8,8).indexOf(1):this.ir>>>8;
+          this.ins=decode((opcode<<8)|(this.ir&255),this.operand);
+          if(!this.ins) throw new Error('Illegal opcode '+hex(this.ir>>>8,2));
           const {name,mode}=this.ins;
           const valid=name==='LD'||name==='ST'||name==='LEA'?mode>=2:mode<2;
           if(!valid) throw new Error('Illegal addressing mode');
@@ -132,7 +132,7 @@ export class CPU {
         }
         case 2:
           this.pending=[];
-          this.nextPC=this.address+2;
+          this.nextPC=this.add(this.address,2);
           this.execute(this.ins);
           break;
         case 3:
@@ -159,6 +159,7 @@ export class CPU {
       events:this.events, regs:this.registers, flags:this.flags, sp:this.sp};
     this.trace.push(entry);
     if(this.trace.length>192) this.trace.shift();
+    this.onTick?.(entry);
     return entry;
   }
   step() {
@@ -173,20 +174,23 @@ export class CPU {
     }
     return 'budget';
   }
+  add(a,b) {
+    return this.mode==='gates'?ripple(a,b).value:(a+b)&mask;
+  }
   execute({name,a,b,mode,operand}) {
     const reg=this.get(a), value=mode===1?this.get(b):operand;
-    const address=mode===3?(this.get(b)+operand)&mask:operand;
+    const address=mode===3?this.add(this.get(b),operand):operand;
     const put=(index,data)=>this.pending.push([index,data]);
     const push=data=>{
       if(this.sp<=STACK_LOW) throw new Error('Stack overflow');
-      const next=this.sp-1;
+      const next=this.add(this.sp,mask);
       this.write(next,data,'STACK-W');
       put(9,next);
     };
     const pop=()=>{
       if(this.sp>=STACK_TOP) throw new Error('Stack underflow');
       const data=this.read(this.sp,'STACK-R');
-      put(9,this.sp+1);
+      put(9,this.add(this.sp,1));
       return data;
     };
     const z=bit(this.flags,0),c=bit(this.flags,1),signed=bit(this.flags,2)^bit(this.flags,3);

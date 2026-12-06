@@ -127,6 +127,7 @@ function analyze(ast) {
   const functions=new Map();
   for(const fn of ast.functions) {
     if(functions.has(fn.name)||Object.hasOwn(builtins,fn.name)) error(fn.at,'Duplicate or reserved function '+fn.name);
+    fn.label='FN_'+functions.size;
     functions.set(fn.name,fn);
   }
   const main=functions.get('main');
@@ -169,6 +170,7 @@ function analyze(ast) {
         if(signature.args.length!==node.args.length) error(at,'Expected '+signature.args.length+' argument(s)');
         node.args.forEach((arg,index)=>check(arg.at,signature.args[index],expression(arg,scope)));
         node.type=signature.type;
+        node.target=target?.label;
       }
       return node.type;
     }
@@ -238,7 +240,7 @@ export function compile(source, symbols) {
       else if(node.name==='clock') emit('IN R0, TIMER',at);
       else {
         for(const arg of node.args) {expression(arg);emit('PUSH R0',at);}
-        emit('CALL FN_'+node.name,at);
+        emit('CALL '+node.target,at);
         for(const arg of node.args) emit('POP R1',arg.at);
       }
     }
@@ -277,10 +279,10 @@ export function compile(source, symbols) {
       }
     }
   }
-  emit('JMP FN_main');
+  emit('JMP '+ast.functions.find(fn=>fn.name==='main').label);
   for(const fn of ast.functions) {
     cleanup=label();
-    emit('FN_'+fn.name+': PUSH R7',fn.at);
+    emit(fn.label+': PUSH R7',fn.at);
     emit('GETSP R7',fn.at);
     for(let i=0;i<fn.locals;i++) emit('PUSH 0',fn.at);
     statements(fn.body);

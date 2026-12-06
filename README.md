@@ -1,1 +1,38 @@
-# Machine-within-Machine
+# MACHINE WITHIN MACHINE · 机器中的机器
+
+MWM-16 是一台在浏览器内运行的原创 16 位计算机。从门级加法器、触发器和控制译码，到 ROM 操作系统、Loom 编译器及原生应用，所有程序都在同一虚拟 CPU 上执行。
+
+## 运行
+
+需要 Node.js 22.12 或更新版本。开发采用 Node.js 24 和 npm。
+
+```sh
+npm ci
+npm test
+npm run dev
+```
+
+打开 `http://localhost:3000`。在 Terminal 输入 `help`、`run hello` 或 `run snake`。在 Loom Editor 中打开示例并选择 **Compile & run**。在 Execution Trace 中查看源代码、AST、汇编、机器字、CPU 时钟阶段和门级信号。也可直接在 Logic Lab 推进单个门、多位进位链或触发器。
+
+生产构建使用 `npm run build`，产物在 `dist/`。启动 `npm run preview` 后，用 `npm run test:browser` 运行桌面和移动浏览器脚本。测试优先使用系统 Chromium，也可以执行 `npx playwright install chromium`。`BASE_URL` 可指向在线部署，`SCREENSHOTS` 可指定截图目录。
+
+## 文档
+
+- [项目计划和验收清单](docs/PLAN.md)
+- [体系结构](docs/ARCHITECTURE.md)
+- [指令集手册](docs/ISA.md)
+- [汇编与 Loom 使用手册](docs/LANGUAGES.md)
+- [Monitor OS 与原生应用](docs/OS.md)
+- [验证记录与已知限制](docs/VERIFICATION.md)
+
+## 仓库结构
+
+- `src/logic.js` 到 `src/machine.js` 实现逻辑电路、ISA、硬件和 CPU。
+- `src/assembler.js` 和 `src/compiler.js` 将源代码转成目标机器字。
+- `src/os.js` 组装 ROM，`src/apps.js` 包含应用汇编源码。
+- `src/controller.js` 管理浏览器时钟、断点和本地磁盘，`src/main.js` 把设备和观测状态接到界面。
+- `test/` 覆盖逻辑电路、机器指令、系统程序和 Chromium 交互。
+
+## 许可
+
+项目源码采用 MIT。Vite 采用 MIT，Playwright 采用 Apache-2.0。界面自托管 Archivo、Inter 和 IBM Plex Mono，字体采用 SIL Open Font License 1.1。详见 [第三方许可](THIRD_PARTY.md) 和各依赖附带的许可文件。应用构建为静态站点。运行阶段无账户、外部 API 或后端服务依赖。
