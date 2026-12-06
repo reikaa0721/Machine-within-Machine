@@ -48,7 +48,7 @@ export class Workstation {
     this.resume();
   }
   load(program,breakAtEntry=false) {
-    if(program.words.length>0x4000) throw new Error('Program exceeds 16,384 words');
+    if(program.words.length>0x4000) throw new Error('程序超出 16,384 字的容量');
     this.program=program;
     this.reset();
     this.entryBreakpoint=breakAtEntry;

@@ -83,15 +83,15 @@ test('control flow, stack, register addressing, memory and MMIO are equivalent',
   assert.deepEqual(slow.cpu.trace,fast.cpu.trace);
 });
 test('boundary errors, illegal words, divide by zero, and safe input suspension',()=>{
-  for(const [source,error] of [['POP R0',/underflow/],['ST [0], R0',/ROM/],['.word 0xff00, 0',/Illegal opcode/],['.word 0x0102, 0',/addressing/],['DIV R0, 0',/zero/],['JMP 3',/address/],['TRAP 15',/000F/],['ST [65535], R0',/Unmapped/]]) {
+  for(const [source,error] of [['POP R0',/堆栈下溢/],['ST [0], R0',/ROM/],['.word 0xff00, 0',/非法操作码/],['.word 0x0102, 0',/非法寻址/],['DIV R0, 0',/除数为零/],['JMP 3',/指令地址无效/],['TRAP 15',/000F/],['ST [65535], R0',/未映射/]]) {
     assert.match(execute(source).cpu.fault,error);
   }
   const hw=new Hardware(assemble('PUSH 1').words);
   const cpu=new CPU(hw);
   cpu.put(9,STACK_LOW);
   cpu.step();
-  assert.match(cpu.fault,/overflow/);
-  assert.throws(()=>hw.load(new Uint16Array(16385)),/region/);
+  assert.match(cpu.fault,/堆栈溢出/);
+  assert.throws(()=>hw.load(new Uint16Array(16385)),/用户区容量/);
   const wait=execute('WAIT\nIN R0, KEY\nHALT');
   assert.equal(wait.cpu.waiting,true);
   wait.hw.input('Q');

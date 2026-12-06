@@ -21,34 +21,34 @@ function system(mode='fast',disk) {
 }
 test('ROM shell boots and handles help, ls, cat, echo, clear, write, mem and invalid commands',()=>{
   const {hw,command}=system();
-  assert.match(hw.terminal,/ROM boot complete/);
+  assert.match(hw.terminal,/ROM 启动完成/);
   assert.match(command('help\n'),/run <hello/);
   assert.match(command('ls\n'),/readme.txt  note.txt/);
-  assert.match(command('cat readme.txt\n'),/16-bit ROM workstation/);
-  assert.match(command('echo text\n'),/echo text\ntext\n/);
-  assert.match(command('mem\n'),/Clock cycles \(low word\): \d+/);
-  assert.match(command('write persistent\n'),/Saved note.txt/);
-  assert.match(command('cat note.txt\n'),/cat note.txt\npersistent\n/);
-  assert.match(system('fast',hw.disk).command('cat note.txt\n'),/persistent/);
+  assert.match(command('cat readme.txt\n'),/16 位 ROM 工作站/);
+  assert.match(command('echo 键盘𠮷\n'),/echo 键盘𠮷\n键盘𠮷\n/);
+  assert.match(command('mem\n'),/时钟周期（低 16 位）：\d+/);
+  assert.match(command('write 持久便笺⌨️\n'),/已保存 note.txt/);
+  assert.match(command('cat note.txt\n'),/cat note.txt\n持久便笺⌨️\n/);
+  assert.match(system('fast',hw.disk).command('cat note.txt\n'),/持久便笺⌨️/);
   assert.equal(command('clear\n'),'mwm> ');
-  assert.match(command('false\n'),/Unknown command/);
+  assert.match(command('false\n'),/未知命令/);
 });
 test('ROM loads and executes all six applications through the target ISA',()=>{
   const {command,hw,cpu}=system();
-  assert.match(command('run hello\n'),/Hello from MWM-16/);
+  assert.match(command('run hello\n'),/你好！这里是 MWM-16/);
   assert.match(command('run sort\n'),/3 5 11 17 29 42/);
   assert.match(command('run fib\n'),/0 1 1 2 3 5 8 13 21 34 55 89/);
   for(const [expr,value] of [['9+3',12],['9-3',6],['9*3',27],['9/3',3]]) {
     assert.ok(command('run calc\n'+expr+'\n').includes(expr+'\n'+value+'\n'));
   }
-  assert.match(command('run calc\n9/0\n'),/Invalid expression/);
-  assert.match(command('run edit\npostcard\ncat note.txt\n'),/cat note.txt\npostcard/);
+  assert.match(command('run calc\n9/0\n'),/表达式无效/);
+  assert.match(command('run edit\n编辑器𠮷\ncat note.txt\n'),/cat note.txt\n编辑器𠮷/);
   command('run snake\n');
   assert.equal(hw.screenMode,true);
   assert.equal(hw.peek(IO.SCREEN+110),'o'.charCodeAt(0));
   command('dddd');
   assert.equal(hw.peek(IO.SCREEN+114),'o'.charCodeAt(0));
-  assert.match(command('q'),/Snake ended. Score: 1/);
+  assert.match(command('q'),/游戏结束。得分：1/);
   assert.equal(hw.screenMode,false);
   assert.equal(cpu.sp,STACK_TOP-1);
 });

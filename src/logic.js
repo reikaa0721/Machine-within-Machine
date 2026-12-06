@@ -89,7 +89,7 @@ function quotient(a,b,probe) {
 }
 export function alu(op,a,b,mode='gates',probe) {
   let value=0,carry=0,overflow=0;
-  if ((op==='DIV'||op==='MOD') && b===0) throw new Error('Division by zero');
+  if ((op==='DIV'||op==='MOD') && b===0) throw new Error('除数为零');
   if (mode==='gates') {
     if (op==='ADD'||op==='SUB'||op==='CMP') ({value,carry,overflow}=ripple(a,b,op!=='ADD',16,probe));
     else if (op==='MUL') ({value,carry,overflow}=product(a,b,probe));
@@ -123,7 +123,7 @@ export function alu(op,a,b,mode='gates',probe) {
       case 'NOT': value=~a&mask; break;
       case 'SHL': value=(a<<shift)&mask; carry=shift?bit(a,16-shift):0; break;
       case 'SHR': value=a>>>shift; carry=shift?bit(a,shift-1):0; break;
-      default: throw new Error('Unknown ALU operation');
+      default: throw new Error('未知 ALU 运算');
     }
   }
   const zero=mode==='gates'?equalWord(value,0):Number(value===0);

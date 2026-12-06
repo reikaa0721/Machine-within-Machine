@@ -1,19 +1,19 @@
 export const nav=[
-  {label:'WORKSTATION',items:[['overview','Overview','grid'],['logic','Logic Lab','circuit'],['cpu','CPU Monitor','chip'],['memory','Memory','memory']]},
-  {label:'DEVELOPMENT',items:[['assembly','Assembly','code'],['loom','Loom Editor','file'],['trace','Execution Trace','trace']]},
-  {label:'SYSTEM',items:[['terminal','Terminal','terminal'],['apps','Native Apps','apps'],['docs','Reference','book']]}
+  {label:'工作台',items:[['overview','系统总览','grid'],['logic','逻辑实验室','circuit'],['cpu','CPU 监视器','chip'],['memory','内存','memory']]},
+  {label:'开发',items:[['assembly','汇编工作台','code'],['loom','Loom 编辑器','file'],['trace','执行追踪','trace']]},
+  {label:'系统',items:[['terminal','终端','terminal'],['apps','原生应用','apps'],['docs','技术手册','book']]}
 ];
 
 export const layers=[
-  ['01','Logic gates','Boolean primitives','logic'],
-  ['02','Digital circuits','Adders, latches & ALU','logic'],
-  ['03','Processor','Registers & control unit','cpu'],
-  ['04','Instruction set','MWM-16 machine code','docs'],
-  ['05','Virtual hardware','Memory & devices','memory'],
-  ['06','Assembler','Symbols to machine words','assembly'],
-  ['07','Loom compiler','Source to native code','loom'],
-  ['08','Monitor OS','ROM kernel & shell','terminal'],
-  ['09','Applications','Six native programs','apps']
+  ['01','逻辑门','布尔逻辑元件','logic'],
+  ['02','数字电路','加法器、锁存器与 ALU','logic'],
+  ['03','处理器','寄存器与控制单元','cpu'],
+  ['04','指令集','MWM-16 机器码','docs'],
+  ['05','虚拟硬件','内存与设备','memory'],
+  ['06','汇编器','从符号生成机器字','assembly'],
+  ['07','Loom 编译器','从源码生成目标代码','loom'],
+  ['08','Monitor OS','ROM 内核与命令行','terminal'],
+  ['09','应用程序','六个原生程序','apps']
 ];
 
 const paths={

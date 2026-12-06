@@ -10,7 +10,7 @@ export function assemble(source,{origin=0, symbols={}}={}) {
   const fail=(line,message)=>{throw new SyntaxError('ASM '+line+': '+message);};
   function define(name,value,line) {
     const key=name.toUpperCase();
-    if(!symbol.test(name)||table.has(key)||register.test(name)) fail(line,'Invalid or duplicate symbol '+name);
+    if(!symbol.test(name)||table.has(key)||register.test(name)) fail(line,'符号无效或重复：'+name);
     table.set(key,value);
   }
   function evaluate(raw,line) {
@@ -21,12 +21,12 @@ export function assemble(source,{origin=0, symbols={}}={}) {
       return ch.charCodeAt(0);
     }
     const terms=expr.match(/[+-]?[^+-]+/g);
-    if(!terms||terms.join('')!==expr) fail(line,'Invalid expression '+raw);
+    if(!terms||terms.join('')!==expr) fail(line,'表达式无效：'+raw);
     return terms.reduce((total,term)=>{
       const sign=term.startsWith('-')?-1:1;
       const value=term.replace(/^[+-]/,'');
       if(/^(?:0[xX][\da-fA-F]+|0[bB][01]+|\d+)$/.test(value)) return total+sign*Number(value);
-      if(!table.has(value.toUpperCase())) fail(line,'Unknown symbol '+value);
+      if(!table.has(value.toUpperCase())) fail(line,'未知符号：'+value);
       return total+sign*table.get(value.toUpperCase());
     },0);
   }
@@ -35,7 +35,7 @@ export function assemble(source,{origin=0, symbols={}}={}) {
       const value=JSON.parse(raw);
       if(typeof value==='string') return value.split('').map(c=>c.charCodeAt(0));
     } catch {}
-    fail(line,'Expected a double-quoted string');
+    fail(line,'需要用双引号括起字符串');
   }
   source.split(/\r?\n/).forEach((raw,index)=>{
     const line=index+1;
@@ -47,49 +47,49 @@ export function assemble(source,{origin=0, symbols={}}={}) {
     const [head,...rest]=clean.match(chunks)??[];
     const mnemonic=head?.toUpperCase();
     if(mnemonic==='.EQU') {
-      if(rest.length!==2) fail(line,'Expected .equ NAME, VALUE');
+      if(rest.length!==2) fail(line,'正确格式为 .equ NAME, VALUE');
       define(rest[0],evaluate(rest[1],line),line);
       return;
     }
     const record={line,address,mnemonic,args:rest};
     switch(mnemonic) {
       case '.ORG': {
-        if(rest.length!==1) fail(line,'Expected .org ADDRESS');
+        if(rest.length!==1) fail(line,'正确格式为 .org ADDRESS');
         const next=evaluate(rest[0],line);
-        if(next<address||next>65535) fail(line,'Invalid or overlapping origin');
+        if(next<address||next>65535) fail(line,'起始地址无效或与已有内容重叠');
         address=next; return;
       }
       case '.WORD':
-        if(!rest.length) fail(line,'Expected at least one word');
+        if(!rest.length) fail(line,'需要至少一个数据字');
         address+=rest.length; break;
       case '.STRING':
-        if(rest.length!==1) fail(line,'Expected one string');
+        if(rest.length!==1) fail(line,'需要一个字符串');
         record.data=[...string(rest[0],line),0];
         address+=record.data.length; break;
       case '.SPACE':
-        if(rest.length!==1) fail(line,'Expected .space SIZE');
+        if(rest.length!==1) fail(line,'正确格式为 .space SIZE');
         record.size=evaluate(rest[0],line);
-        if(record.size<0||record.size>65536) fail(line,'Invalid space size');
+        if(record.size<0||record.size>65536) fail(line,'保留空间的大小无效');
         address+=record.size; break;
       default: {
         const op=opcodes[mnemonic];
-        if(!op) fail(line,'Unknown mnemonic '+head);
-        if(rest.length!==op.args) fail(line,'Expected '+op.args+' operand(s)');
-        if(address%2) fail(line,'Instructions must start at an even address');
+        if(!op) fail(line,'未知助记符：'+head);
+        if(rest.length!==op.args) fail(line,'需要 '+op.args+' 个操作数');
+        if(address%2) fail(line,'指令必须从偶数地址开始');
         address+=2;
       }
     }
-    if(address>65536) fail(line,'Address space exceeded');
+    if(address>65536) fail(line,'超出地址空间');
     records.push(record);
   });
   const words=new Uint16Array(address-origin);
   function word(value,line) {
-    if(!Number.isInteger(value)||value< -32768||value>65535) fail(line,'Word out of range');
+    if(!Number.isInteger(value)||value< -32768||value>65535) fail(line,'数据字超出范围');
     return value&65535;
   }
   function reg(raw,line) {
     const result=register.exec(raw);
-    if(!result) fail(line,'Expected register, got '+raw);
+    if(!result) fail(line,'需要寄存器，实际为 '+raw);
     return Number(result[1]);
   }
   function operand(raw,line) {
@@ -117,7 +117,7 @@ export function assemble(source,{origin=0, symbols={}}={}) {
         [mode,b,value]=operand(args[1],line);
       } else if(['POP','NOT','GETSP'].includes(mnemonic)) a=reg(args[0],line);
       else if(op.args===1) [mode,b,value]=operand(args[0],line);
-      if((['ST','LD','LEA'].includes(mnemonic))!==(mode>=2)) fail(line,'Invalid addressing mode');
+      if((['ST','LD','LEA'].includes(mnemonic))!==(mode>=2)) fail(line,'寻址方式无效');
       const head=(op.code<<8)|(a<<5)|(b<<2)|mode;
       words[offset]=head;
       words[offset+1]=word(value,line);

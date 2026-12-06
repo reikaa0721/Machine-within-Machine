@@ -29,11 +29,11 @@ export function tokenize(source) {
     if(skip) {advance(skip[0]);continue;}
     const literal=/^(?:"(?:[^"\\\n]|\\.)*"|0[xX][\da-fA-F]+|0[bB][01]+|\d+|[a-zA-Z_]\w*)/.exec(rest)?.[0];
     const raw=literal??(pairs.has(rest.slice(0,2))?rest.slice(0,2):punctuation.has(rest[0])?rest[0]:null);
-    if(!raw) error(at,'Unexpected character '+rest[0]);
+    if(!raw) error(at,'无法识别的字符：'+rest[0]);
     const kind=raw[0]==='"'?'string':/^\d/.test(raw)?'number':/^\w/.test(raw)?'name':'symbol';
     out.push({...at,raw,kind});
     advance(raw);
-    if(out.length>16000) error(at,'Token limit exceeded');
+    if(out.length>16000) error(at,'词元数量超过上限');
   }
   return [...out,{line,col,raw:'<eof>',kind:'end'}];
 }
@@ -43,17 +43,17 @@ export function parse(tokens) {
   const peek=()=>tokens[i];
   const is=raw=>peek().raw===raw;
   const eat=raw=>is(raw)?tokens[i++]:null;
-  const expect=raw=>eat(raw)??error(peek(),'Expected '+raw);
+  const expect=raw=>eat(raw)??error(peek(),'需要 '+raw);
   const keywords=new Set(['fn','let','if','else','while','return','true','false']);
   const name=()=>{
     const at=peek();
-    if(at.kind!=='name'||keywords.has(at.raw)) error(at,'Expected identifier');
+    if(at.kind!=='name'||keywords.has(at.raw)) error(at,'需要标识符');
     i++;
     return at;
   };
   const type=()=>{
     const at=name();
-    if(!typeNames.has(at.raw)) error(at,'Unknown type '+at.raw);
+    if(!typeNames.has(at.raw)) error(at,'未知类型：'+at.raw);
     return at.raw;
   };
   function argumentsOf(parseItem) {
@@ -70,13 +70,13 @@ export function parse(tokens) {
     else if(at.kind==='number') {
       i++;
       const value=Number(at.raw);
-      if(value>65535) error(at,'Numeric literal exceeds one word');
+      if(value>65535) error(at,'数值字面量超出一个字的范围');
       left={kind:'literal',at,type:'word',value};
     } else if(at.kind==='string') {
       i++;
       try {left={kind:'literal',at,type:'str',value:JSON.parse(at.raw)};}
-      catch {error(at,'Invalid string escape');}
-      if(left.value.includes('\0')) error(at,'Strings cannot contain NUL');
+      catch {error(at,'字符串转义无效');}
+      if(left.value.includes('\0')) error(at,'字符串不能包含 NUL');
     } else if(eat('true')||eat('false')) left={kind:'literal',at,type:'bool',value:Number(at.raw==='true')};
     else {
       const id=name();
@@ -126,21 +126,21 @@ export function parse(tokens) {
 function analyze(ast) {
   const functions=new Map();
   for(const fn of ast.functions) {
-    if(functions.has(fn.name)||Object.hasOwn(builtins,fn.name)) error(fn.at,'Duplicate or reserved function '+fn.name);
+    if(functions.has(fn.name)||Object.hasOwn(builtins,fn.name)) error(fn.at,'函数名重复或为保留名称：'+fn.name);
     fn.label='FN_'+functions.size;
     functions.set(fn.name,fn);
   }
   const main=functions.get('main');
-  if(!main||main.params.length) throw new SyntaxError('Loom 1:1 Expected fn main()');
+  if(!main||main.params.length) throw new SyntaxError('Loom 1:1 需要一个无参数入口 fn main()');
   function check(at,expected,actual) {
-    if(expected&&expected!==actual) error(at,'Expected '+expected+', got '+actual);
+    if(expected&&expected!==actual) error(at,'需要 '+expected+' 类型，实际为 '+actual);
   }
   for(const fn of ast.functions) {
-    const lookup=(scope,node)=>scope.get(node.name)??error(node.at,'Unknown variable '+node.name);
+    const lookup=(scope,node)=>scope.get(node.name)??error(node.at,'未知变量：'+node.name);
     let locals=0;
     const root=new Map();
     fn.params.forEach((p,index)=>{
-      if(root.has(p.name)) error(p.at,'Duplicate parameter '+p.name);
+      if(root.has(p.name)) error(p.at,'参数重复：'+p.name);
       p.slot=fn.params.length+1-index;
       root.set(p.name,p);
     });
@@ -157,7 +157,7 @@ function analyze(ast) {
         const left=expression(node.left,scope), right=expression(node.right,scope);
         if(op==='=='||op==='!=') {
           check(at,left,right);
-          if(left==='str') error(at,'String comparison is unavailable');
+          if(left==='str') error(at,'暂不支持字符串比较');
         } else {
           const expected=op==='&&'||op==='||'?'bool':'word';
           check(at,expected,left);check(at,expected,right);
@@ -166,8 +166,8 @@ function analyze(ast) {
       } else if(kind==='call') {
         const target=functions.get(node.name);
         const signature=target?{args:target.params.map(p=>p.type),type:target.returns}:Object.hasOwn(builtins,node.name)?builtins[node.name]:null;
-        if(!signature) error(at,'Unknown function '+node.name);
-        if(signature.args.length!==node.args.length) error(at,'Expected '+signature.args.length+' argument(s)');
+        if(!signature) error(at,'未知函数：'+node.name);
+        if(signature.args.length!==node.args.length) error(at,'需要 '+signature.args.length+' 个实参');
         node.args.forEach((arg,index)=>check(arg.at,signature.args[index],expression(arg,scope)));
         node.type=signature.type;
         node.target=target?.label;
@@ -178,7 +178,7 @@ function analyze(ast) {
       const scope=new Map(parent);
       for(const node of body) {
         if(node.kind==='let') {
-          if(names.has(node.name)) error(node.at,'Duplicate local '+node.name);
+          if(names.has(node.name)) error(node.at,'局部变量重复：'+node.name);
           const type=expression(node.value,scope);
           check(node.at,node.declared,type);
           node.type=type;node.slot=--locals;
@@ -199,7 +199,7 @@ function analyze(ast) {
     }
     statements(fn.body,root,new Set(root.keys()));
     fn.locals=-locals;
-    if(fn.returns==='str' && !alwaysReturns(fn.body)) error(fn.at,'A str function must return on every path');
+    if(fn.returns==='str' && !alwaysReturns(fn.body)) error(fn.at,'返回类型为 str 的函数必须在每条路径返回值');
   }
 }
 function alwaysReturns(body) {
@@ -207,7 +207,7 @@ function alwaysReturns(body) {
 }
 
 export function compile(source, symbols) {
-  if(source.length>64000) throw new SyntaxError('Loom 1:1 Source exceeds 64,000 characters');
+  if(source.length>64000) throw new SyntaxError('Loom 1:1 源码超过 64,000 个字符');
   const tokens=tokenize(source),ast=parse(tokens);
   analyze(ast);
   const lines=[], sourceLines=[], strings=[];

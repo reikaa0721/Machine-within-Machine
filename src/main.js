@@ -12,6 +12,10 @@ import {IO,USER,SCREEN_W,SCREEN_H,disassemble,hex} from './isa.js';
 
 const {$, $$}= { $:selector=>document.querySelector(selector), $$:selector=>[...document.querySelectorAll(selector)] };
 const {button,panel,escape}=views;
+const statusLabels={FAULT:'故障',HALTED:'已停机',RUNNING:'运行中',READY:'等待输入',PAUSED:'已暂停',BREAKPOINT:'断点已命中','EXECUTION LIMIT':'已达执行上限'};
+const phaseLabels={FETCH:'取指',DECODE:'译码',EXECUTE:'执行',WRITEBACK:'写回'};
+const signalLabels={...phaseLabels,CU:'控制单元',ALU:'ALU',PC:'PC',SP:'SP',FLAGS:'标志位',REG:'寄存器写回',FAULT:'故障','MEM-R':'内存读','MEM-W':'内存写','IO-R':'I/O 读','IO-W':'I/O 写','STACK-R':'堆栈读','STACK-W':'堆栈写'};
+const tokenLabels={name:'名称',number:'数字',string:'字符串',symbol:'符号',end:'结束'};
 const initialSource={loom:sample,assembly:asmSample};
 const sources={...initialSource};
 try {for(const key of Object.keys(sources)) sources[key]=JSON.parse(localStorage.getItem('mwm.'+key))??sources[key];} catch { /* Optional persistence. */ }
@@ -33,7 +37,7 @@ function navigate() {
   if(next==='workspace') return;
   active=Object.hasOwn(routes,next)?next:'overview';
   $('#workspace').innerHTML=routes[active]();
-  $('#breadcrumb').textContent=active==='overview'?'SYSTEM OVERVIEW':nav.flatMap(group=>group.items).find(row=>row[0]===active)[1].toUpperCase();
+  $('#breadcrumb').textContent=active==='overview'?'系统总览':nav.flatMap(group=>group.items).find(row=>row[0]===active)[1].toUpperCase();
   for(const anchor of $$('[data-nav]')) {
     if(anchor.dataset.nav===active) anchor.setAttribute('aria-current','page');
     else anchor.removeAttribute('aria-current');
@@ -73,16 +77,16 @@ function runProgram(program,breakAtEntry=false) {
 function build(kind,run=false) {
   const source=sources[kind];
   try {
-    if(source.length>64000) throw new Error('Source exceeds 64,000 characters');
+    if(source.length>64000) throw new Error('源码超过 64,000 个字符');
     const image=kind==='loom'?compile(source,os.sys):assemble(source,{origin:USER,symbols:{...IO,...os.sys}});
-    if(image.words.length>16384) throw new Error('Image exceeds user RAM');
+    if(image.words.length>16384) throw new Error('程序镜像超出用户 RAM 容量');
     artifacts[kind]={...image,kind,source,assembly:image.assembly??source};
     if(run) runProgram(artifacts[kind]);
-    if($('#diagnostic')) $('#diagnostic').textContent=image.words.length+' words · entry 0x2000'+(run?' · queued via run user':'');
+    if($('#diagnostic')) $('#diagnostic').textContent=image.words.length+' 字 · 入口 0x2000'+(run?' · 已提交 run user 命令':'');
     renderArtifact();update();
   } catch(error) {
     if($('#diagnostic')) $('#diagnostic').textContent=error.message;
-    else if($('#trace-stage')) $('#trace-stage').innerHTML=panel('Build error','<div class="note">'+escape(error.message)+'</div>');
+    else if($('#trace-stage')) $('#trace-stage').innerHTML=panel('构建失败','<div class="note">'+escape(error.message)+'</div>');
   }
 }
 function traceProgram(example=false,entry=false) {
@@ -94,7 +98,7 @@ function traceProgram(example=false,entry=false) {
     renderTrace();
     update();
   } catch(error) {
-    $('#trace-stage').innerHTML=panel('Build error','<div class="note">'+escape(error.message)+'</div>');
+    $('#trace-stage').innerHTML=panel('构建失败','<div class="note">'+escape(error.message)+'</div>');
   }
 }
 function lines() {
@@ -106,13 +110,13 @@ function table(headers, rows) {
 }
 function breakpoint(address) {
   const on=machine.breakpoints.has(address);
-  return '<button class="breakpoint '+(on?'armed':'')+'" aria-pressed="'+on+'" data-action="breakpoint" data-value="'+address+'" aria-label="Toggle breakpoint at '+hex(address)+'"><i></i>'+hex(address)+'</button>';
+  return '<button class="breakpoint '+(on?'armed':'')+'" aria-pressed="'+on+'" data-action="breakpoint" data-value="'+address+'" aria-label="设置或取消断点 '+hex(address)+'"><i></i>'+hex(address)+'</button>';
 }
 function listing(image,offset=0) {
-  if(!image?.listing.length) return '<div class="note">No instructions in the image.</div>';
+  if(!image?.listing.length) return '<div class="note">程序镜像中没有指令。</div>';
   const page=image.listing.slice(offset,offset+100);
-  const controls=image.listing.length>100?`<div class="pagination"><span>${offset+1}–${offset+page.length} / ${image.listing.length}</span>${button('Previous','listing-prev','outline')}${button('Next','listing-next','outline')}</div>`:'';
-  return table(['ADDRESS','MACHINE WORDS','INSTRUCTION','SOURCE LINE'],page.map(row=>({
+  const controls=image.listing.length>100?`<div class="pagination"><span>${offset+1}–${offset+page.length} / ${image.listing.length}</span>${button('上一页','listing-prev','outline')}${button('下一页','listing-next','outline')}</div>`:'';
+  return table(['地址','机器字','指令','源码行'],page.map(row=>({
     style:machine.cpu.pc===row.address?'selected':'',
     cells:[breakpoint(row.address),row.words.map(value=>hex(value)).join(' '),escape(row.text),row.sourceLine??row.line??'—']
   })))+controls;
@@ -122,11 +126,11 @@ function renderArtifact() {
   if(!holder) return;
   const image=artifacts[active];
   holder.innerHTML=image?`
-    <details><summary>Machine listing · ${image.listing.length} instructions</summary><div class="table-scroll" id="editor-listing">${listing(image,traceOffset)}</div></details>
-    ${image.ast?`<details><summary>Lexer · ${image.tokens.length-1} tokens</summary><pre class="code-view">${escape(image.tokens.map(t=>t.line+':'+t.col+'  '+t.kind.padEnd(7)+' '+t.raw).join('\n'))}</pre></details>
-    <details><summary>AST · ${image.ast.functions.length} functions</summary><pre class="code-view">${escape(JSON.stringify(image.ast,null,2))}</pre></details>
-    <details><summary>Emitted assembly</summary><pre class="code-view">${escape(image.assembly)}</pre></details>`:`<details><summary>Symbol table</summary><pre class="code-view">${escape(Object.entries(image.symbols).map(([key,value])=>key.padEnd(22)+hex(value)).join('\n'))}</pre></details>`}
-  `:'<div class="note">Build the source to inspect its machine image.</div>';
+    <details><summary>机器码清单 · ${image.listing.length} 条指令</summary><div class="table-scroll" id="editor-listing">${listing(image,traceOffset)}</div></details>
+    ${image.ast?`<details><summary>词法分析 · ${image.tokens.length-1} 个词元</summary><pre class="code-view">${escape(image.tokens.map(t=>t.line+':'+t.col+'  '+tokenLabels[t.kind]+' '+t.raw).join('\n'))}</pre></details>
+    <details><summary>语法树 AST · ${image.ast.functions.length} 个函数</summary><pre class="code-view">${escape(JSON.stringify(image.ast,null,2))}</pre></details>
+    <details><summary>生成的汇编</summary><pre class="code-view">${escape(image.assembly)}</pre></details>`:`<details><summary>符号表</summary><pre class="code-view">${escape(Object.entries(image.symbols).map(([key,value])=>key.padEnd(22)+hex(value)).join('\n'))}</pre></details>`}
+  `:'<div class="note">编译或汇编源码后，即可查看程序镜像。</div>';
   if(image) holder.querySelector('details').open=true;
 }
 function renderTrace() {
@@ -135,19 +139,19 @@ function renderTrace() {
   if(!target) return;
   const image=traceArtifact;
   if(traceStage===4) {
-    target.innerHTML=panel('CPU state','<div data-field="pipeline" class="pipeline"></div><div data-field="cpuSummary" class="readouts"></div><div data-field="registers" class="registers"></div>')+
-      panel('User instruction trace','<div data-field="snapshot"></div><div class="table-scroll" data-field="userTrace"></div>','<span class="micro">SELECT A CYCLE TO INSPECT</span>');
+    target.innerHTML=panel('CPU 状态','<div data-field="pipeline" class="pipeline"></div><div data-field="cpuSummary" class="readouts"></div><div data-field="registers" class="registers"></div>')+
+      panel('用户程序指令追踪','<div data-field="snapshot"></div><div class="table-scroll" data-field="userTrace"></div>','<span class="micro">选择一个时钟周期查看详情</span>');
   } else if(traceStage===5) {
-    target.innerHTML=panel('Gate signals','<div data-field="userAlu"></div>','<span class="micro">LAST USER ALU OPERATION</span>');
+    target.innerHTML=panel('门级信号','<div data-field="userAlu"></div>','<span class="micro">用户程序最近一次 ALU 运算</span>');
   } else if(!image) {
-    target.innerHTML=panel('Trace workspace','<div class="note">Start Trace Fibonacci or compile and run your own program from Loom Editor.</div>');
+    target.innerHTML=panel('追踪工作区','<div class="note">点击「追踪斐波那契数列」，或在 Loom 编辑器编译并运行自己的程序。</div>');
   } else {
     const code=value=>'<pre class="code-view">'+escape(value)+'</pre>';
     const display=[
-      ['Source',code(image.source)],
-      ['Abstract syntax tree',image.ast?code(JSON.stringify(image.ast,null,2)):'<div class="note">Assembly source has no Loom AST.</div>'],
-      ['Generated assembly',code(image.assembly)],
-      ['Machine code','<div class="table-scroll" data-field="traceListing"></div>']
+      ['源码',code(image.source)],
+      ['抽象语法树',image.ast?code(JSON.stringify(image.ast,null,2)):'<div class="note">汇编源码不生成 Loom 语法树。</div>'],
+      ['生成的汇编',code(image.assembly)],
+      ['机器码','<div class="table-scroll" data-field="traceListing"></div>']
     ][traceStage];
     target.innerHTML=panel(display[0],display[1]);
   }
@@ -184,17 +188,17 @@ function screen() {
     const value=machine.hw.screen[y*SCREEN_W+x];
     content+='<span class="'+(value===42?'food':value===111?'snake':'')+'">'+(value?escape(String.fromCharCode(value)):'·')+'</span>';
   }
-  return '<div class="game-screen" aria-label="Snake character display">'+content+'</div>';
+  return '<div class="game-screen" aria-label="贪吃蛇字符显示屏">'+content+'</div>';
 }
 const valBox=(name,value)=>'<div class="readout"><span>'+name+'</span><strong>'+value+'</strong></div>';
 function alumark(signal) {
-  if(!signal) return '<div class="note">Execute an arithmetic or logical instruction to capture the ALU.</div>';
+  if(!signal) return '<div class="note">执行一条算术或逻辑指令，采集 ALU 信号。</div>';
   const {name,address,a,b,value,signals,cycle,mode}=signal;
   const data=signals.slice(-16);
   return '<div class="readouts">'+valBox('PC / CLK',hex(address)+' / '+cycle)+valBox('A / B',hex(a)+' / '+hex(b))+valBox(name,hex(value))+'</div>'+
-    (mode==='fast'?'<div class="note">This operation used the optimized path. Select Gate level and execute the instruction again to capture bit signals.</div>':
-      '<div class="note">Bit cells from the live datapath. For multiply and divide, the table shows the last ripple pass.</div>'+
-      '<div class="table-scroll">'+table(['BIT','A','B','A XOR B','A AND B','CARRY IN','SUM / OUT','CARRY OUT'],data.map(s=>({cells:[s.bit,s.a,s.b,s.p??'—',s.g??'—',s.carryIn??'—',s.sum,s.carry]})))+'</div>');
+    (mode==='fast'?'<div class="note">这次运算使用快速路径。切换到门级数据通路后再次执行该指令，即可采集位级信号。</div>':
+      '<div class="note">下表来自实际执行的数据通路。乘法和除法显示最后一轮进位传播。</div>'+
+      '<div class="table-scroll">'+table(['位','A','B','A XOR B','A AND B','进位输入','和位 / 输出','进位输出'],data.map(s=>({cells:[s.bit,s.a,s.b,s.p??'—',s.g??'—',s.carryIn??'—',s.sum,s.carry]})))+'</div>');
 }
 function formatWord(word) {
   if(memoryFormat==='bin') return word.toString(2).padStart(16,'0');
@@ -210,24 +214,24 @@ function sourceFor(pc) {
 }
 function ioEvents(entries,limit,user=false) {
   const visible=entries.filter(entry=>entry.events.length).slice(-limit).reverse();
-  if(!visible.length) return '<div class="note">No clock events yet.</div>';
-  const headers=['CYCLE','PHASE','PC','CONTROL','ADDR / DATA'];
-  if(user) headers.push('SOURCE');
+  if(!visible.length) return '<div class="note">暂无时钟事件。</div>';
+  const headers=['周期','阶段','PC','控制信号','地址 / 数据'];
+  if(user) headers.push('源码行');
   return table(headers,visible.map(entry=>{
-    const cycle=user?`<button class="breakpoint" data-action="snapshot" data-value="${entry.cycle}" aria-label="Inspect cycle ${entry.cycle}">${entry.cycle}</button>`:entry.cycle;
-    const cells=[cycle,entry.stage,hex(entry.pc),entry.events.map(event=>event.control).join(' · '),
+    const cycle=user?`<button class="breakpoint" data-action="snapshot" data-value="${entry.cycle}" aria-label="查看周期 ${entry.cycle}">${entry.cycle}</button>`:entry.cycle;
+    const cells=[cycle,phaseLabels[entry.stage],hex(entry.pc),entry.events.map(event=>signalLabels[event.control]??event.control).join(' · '),
       entry.events.map(event=>event.message?escape(event.message):(event.address===undefined?'':hex(event.address)+' : ')+hex(event.value??0)).join(' · ')];
     if(user) cells.push(sourceFor(entry.pc).line??'—');
     return {cells,style:snapshot?.cycle===entry.cycle?'selected':''};
   }));
 }
 function snapshotView() {
-  if(!snapshot) return '<div class="note">Select a recorded clock cycle for its source line and register snapshot.</div>';
+  if(!snapshot) return '<div class="note">选择已记录的时钟周期，查看对应源码行和寄存器快照。</div>';
   const {line,text}=sourceFor(snapshot.pc);
-  const source=line?'LINE '+line+'  '+text.trim():disassemble(snapshot.word,snapshot.operand);
-  return '<div class="note mono">CYCLE '+snapshot.cycle+' / '+snapshot.stage+' · '+escape(source)+'</div>'+
+  const source=line?'第 '+line+' 行'+'  '+text.trim():disassemble(snapshot.word,snapshot.operand);
+  return '<div class="note mono">周期 '+snapshot.cycle+' / ' + phaseLabels[snapshot.stage] + ' · '+escape(source)+'</div>'+
     '<div class="registers">'+snapshot.regs.map((value,i)=>valBox('R'+i,hex(value))).join('')+
-    valBox('SP',hex(snapshot.sp))+valBox('FLAGS Z C N V',[0,1,2,3].map(i=>(snapshot.flags>>>i)&1).join(' '))+'</div>';
+    valBox('SP',hex(snapshot.sp))+valBox('标志 Z C N V',[0,1,2,3].map(i=>(snapshot.flags>>>i)&1).join(' '))+'</div>';
 }
 function setField(el,value,asText=false) {
   if(el.dataset.last===value) return;
@@ -244,18 +248,18 @@ function setField(el,value,asText=false) {
 function update() {
   const {cpu,hw,status}=machine;
   const statusEl=$('#status');
-  statusEl.lastElementChild.textContent=status;
+  statusEl.lastElementChild.textContent=statusLabels[status];
   statusEl.dataset.state=status;
   for(const el of $$('[data-field]')) {
     const field=el.dataset.field;
     let value='';
     if(field==='terminal') value=readTerminal();
-    if(field==='cycles') value=cpu.cycles.toLocaleString('en-US');
-    if(field==='modeLabel') value=cpu.mode==='gates'?'GATE-LEVEL PATH':'OPTIMIZED PATH';
+    if(field==='cycles') value=cpu.cycles.toLocaleString('zh-CN');
+    if(field==='modeLabel') value=cpu.mode==='gates'?'门级路径':'快速路径';
     if(field==='screen') value=screen();
-    if(field==='pipeline') value=['FETCH','DECODE','EXECUTE','WRITEBACK'].map((label,i)=>'<div class="'+(cpu.phase===i?'current':'')+'"><small>0'+(i+1)+'</small>'+label+'</div>').join('');
+    if(field==='pipeline') value=Object.values(phaseLabels).map((label,i)=>'<div class="'+(cpu.phase===i?'current':'')+'"><small>0'+(i+1)+'</small>'+label+'</div>').join('');
     if(field==='registers') value=cpu.registers.map((word,i)=>valBox('R'+i,hex(word))).join('');
-    if(field==='cpuSummary') value=[['PC',hex(cpu.pc)],['IR',hex(cpu.ir)],['SP',hex(cpu.sp)],['FLAGS Z C N V',[0,1,2,3].map(i=>(cpu.flags>>>i)&1).join(' ')],['CYCLES',cpu.cycles],['RETIRED',cpu.retired]].map(row=>valBox(...row)).join('')+
+    if(field==='cpuSummary') value=[['PC',hex(cpu.pc)],['IR',hex(cpu.ir)],['SP',hex(cpu.sp)],['标志 Z C N V',[0,1,2,3].map(i=>(cpu.flags>>>i)&1).join(' ')],['时钟周期',cpu.cycles],['已提交指令',cpu.retired]].map(row=>valBox(...row)).join('')+
       (cpu.fault?'<div class="fault">'+escape(cpu.fault)+'</div>':'');
     if(field==='bus') value=ioEvents(cpu.trace,14);
     if(field==='userTrace') value=ioEvents(machine.userTrace,24,true);
@@ -264,7 +268,7 @@ function update() {
     if(field==='traceListing') value=listing(traceArtifact,traceOffset);
     if(field==='instructions') {
       const start=Math.max(0,(cpu.pc&0xfffe)-4);
-      value=table(['ADDRESS','WORDS','DECODED'],Array.from({length:8},(_,i)=>{
+      value=table(['地址','机器字','译码结果'],Array.from({length:8},(_,i)=>{
         const addr=start+i*2;
         if(addr>65534) return {cells:['—','—','—']};
         const w=hw.peek(addr),arg=hw.peek(addr+1);
@@ -352,7 +356,7 @@ document.addEventListener('submit',event=>{
   if(event.target.id==='memory-form') {
     event.preventDefault();
     const value=$('#memory-address').value.trim();
-    if(!/^(?:0x)?[0-9a-f]{1,4}$/i.test(value)) $('#memory-error').textContent='Enter an address from 0000 to FFFF.';
+    if(!/^(?:0x)?[0-9a-f]{1,4}$/i.test(value)) $('#memory-error').textContent='请输入 0000 至 FFFF 之间的十六进制地址。';
     else {memoryAddress=parseInt(value,16);$('#memory-address').value=hex(memoryAddress);$('#memory-error').textContent='';update();}
   }
 });

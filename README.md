@@ -14,7 +14,7 @@ npm test
 npm run dev
 ```
 
-打开 `http://localhost:3000`。在 Terminal 输入 `help`、`run hello` 或 `run snake`。在 Loom Editor 中打开示例并选择 **Compile & run**。在 Execution Trace 中查看源代码、AST、汇编、机器字、CPU 时钟阶段和门级信号。也可直接在 Logic Lab 推进单个门、多位进位链或触发器。
+打开 `http://localhost:3000`。在「终端」输入 `help`、`run hello` 或 `run snake`。在「Loom 编辑器」打开示例并选择 **编译并运行**。在「执行追踪」中查看源代码、AST、汇编、机器字、CPU 时钟阶段和门级信号。也可直接在「逻辑实验室」 推进单个门、多位进位链或触发器。
 
 生产构建使用 `npm run build`，产物在 `dist/`。启动 `npm run preview` 后，用 `npm run test:browser` 运行桌面和移动浏览器脚本。测试优先使用系统 Chromium，也可以执行 `npx playwright install chromium`。`BASE_URL` 可指向在线部署，`SCREENSHOTS` 可指定截图目录。
 

@@ -23,7 +23,7 @@ read_line: CALL SYS_KEY
   CMP R0, 8
   JZ erase
   CMP R0, 32
-  JL read_line
+  JNC read_line
   CMP R4, 200
   JZ read_line
   OUT TTY, R0
@@ -165,14 +165,14 @@ disk_write: LD R2, [R0]
   OUT DISK_DATA, R2
 disk_saved: RET
 
-banner: .string "MWM-16 MONITOR 1.0\\nROM boot complete. Type help to begin.\\n\\n"
+banner: .string "MWM-16 Monitor OS 1.0\\nROM 启动完成。输入 help 查看可用命令。\\n\\n"
 ps: .string "mwm> "
-unknown: .string "Unknown command. Type help.\\n"
-help_text: .string "help  ls  cat <file>  echo <text>  write <text>\\nclear  mem  run <hello|calc|sort|fib|edit|snake|user>\\n"
+unknown: .string "未知命令。输入 help 查看可用命令。\\n"
+help_text: .string "help  显示帮助    ls  列出文件和程序\\ncat <文件>  读取文件    echo <文本>  输出文本\\nwrite <文本>  写入 note.txt    clear  清屏    mem  查看内存\\nrun <hello|calc|sort|fib|edit|snake|user>  运行程序\\n"
 directory: .string "readme.txt  note.txt\\nhello  calc  sort  fib  edit  snake  user\\n"
-readme: .string "MACHINE WITHIN MACHINE\\nMonitor OS / 16-bit ROM workstation.\\n"
-saved: .string "Saved note.txt.\\n"
-mem_text: .string "ROM 0000-1FFF / RAM 2000-EFFF / I/O F000-FFFF\\nClock cycles (low word): "
+readme: .string "机器中的机器\\nMonitor OS / 16 位 ROM 工作站。\\n"
+saved: .string "已保存 note.txt。\\n"
+mem_text: .string "ROM 0000-1FFF / RAM 2000-EFFF / I/O F000-FFFF\\n时钟周期（低 16 位）："
 ${commands.map(([command],i)=>'cmd_'+i+': .string '+JSON.stringify(command)).join('\n')}
 `;
 
@@ -187,7 +187,7 @@ export function buildOS() {
     return ['.equ length_'+app.id+', '+app.words.length,'image_'+app.id+':',...rows].join('\n');
   }).join('\n');
   const rom=assemble(kernel+'\n.org 0x1000\n'+data,{symbols:IO});
-  if(rom.words.length>USER) throw new Error('ROM capacity exceeded');
+  if(rom.words.length>USER) throw new Error('超出 ROM 容量');
   return {rom,sys,images,defaultUser};
 }
 export const os=buildOS();

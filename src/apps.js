@@ -2,7 +2,7 @@ const hello=`
   MOV R0, message
   CALL SYS_STR
   RET
-message: .string "Hello from MWM-16!\\n"
+message: .string "你好！这里是 MWM-16。\\n"
 `;
 
 const fib=`
@@ -98,8 +98,8 @@ endnum: CMP R6, 0
 have_digits: RET
 bad: MOV R0, invalid
   JMP SYS_STR
-prompt: .string "calc> Type A+B, A-B, A*B or A/B and press Enter.\\n"
-invalid: .string "Invalid expression or division by zero.\\n"
+prompt: .string "calc> 输入 A+B、A-B、A*B 或 A/B，然后按回车。\\n"
+invalid: .string "表达式无效或除数为零。\\n"
 `;
 
 const edit=`
@@ -113,7 +113,7 @@ edit_read: CALL SYS_KEY
   CMP R0, 8
   JZ erase
   CMP R0, 32
-  JL edit_read
+  JNC edit_read
   CMP R4, 255
   JZ edit_read
   ST [R5], R0
@@ -135,8 +135,8 @@ save: MOV R0, 0
   CALL SYS_NL
   MOV R0, saved
   JMP SYS_STR
-prompt: .string "edit> Write one line. Enter saves note.txt.\\n"
-saved: .string "Saved note.txt.\\n"
+prompt: .string "edit> 输入一行文字，按回车保存到 note.txt。\\n"
+saved: .string "已保存 note.txt。\\n"
 `;
 
 const snake=`
@@ -267,17 +267,17 @@ score: MOV R0, R5
   MOV R0, 0
   OUT SCREEN_MODE, R0
   RET
-intro: .string "Snake / WASD to move one cell, Q to quit.\\n"
-won_msg: .string "Board cleared. Score: "
-lost_msg: .string "Collision. Score: "
-quit_msg: .string "Snake ended. Score: "
+intro: .string "贪吃蛇 / WASD 每次移动一格，Q 退出。\\n"
+won_msg: .string "已填满棋盘。得分："
+lost_msg: .string "发生碰撞。得分："
+quit_msg: .string "游戏结束。得分："
 `;
 
 export const apps=[
-  {id:'hello',number:'01',title:'Hello, World',type:'OUTPUT',description:'Trace a character from ROM to the terminal.',source:hello},
-  {id:'calc',number:'02',title:'Calculator',type:'ARITHMETIC',description:'Evaluate a four-operation expression on the target ALU.',source:calc},
-  {id:'sort',number:'03',title:'Bubble Sort',type:'ALGORITHM',description:'Watch six words move through RAM in ascending order.',source:sort},
-  {id:'fib',number:'04',title:'Fibonacci',type:'SEQUENCE',description:'Generate the first twelve terms using native instructions.',source:fib},
-  {id:'edit',number:'05',title:'Note Editor',type:'STORAGE',description:'Edit a line and save it to the persistent virtual disk.',source:edit},
-  {id:'snake',number:'06',title:'Snake',type:'GAME',description:'Navigate a 20 × 12 memory-mapped character display.',source:snake}
+  {id:'hello',number:'01',title:'你好，世界',type:'输出',description:'观察一个字符如何从 ROM 写入终端。',source:hello},
+  {id:'calc',number:'02',title:'四则计算器',type:'算术',description:'使用虚拟机的 ALU 对两个数进行四则运算。',source:calc},
+  {id:'sort',number:'03',title:'冒泡排序',type:'算法',description:'在 RAM 中原地排序六个数，并在终端查看升序结果。',source:sort},
+  {id:'fib',number:'04',title:'斐波那契数列',type:'数列',description:'用原生指令计算斐波那契数列的前十二项。',source:fib},
+  {id:'edit',number:'05',title:'便笺编辑器',type:'存储',description:'编辑一行文本并保存到可持久化的虚拟磁盘。',source:edit},
+  {id:'snake',number:'06',title:'贪吃蛇',type:'游戏',description:'在 20 × 12 格的内存映射字符屏上移动。',source:snake}
 ];

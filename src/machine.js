@@ -12,12 +12,13 @@ export class Hardware {
   screenMode = false;
   diskDirty = false;
   constructor(rom,disk) {
-    if (rom.length>ROM_END) throw new RangeError('ROM image too large');
+    if (rom.length>ROM_END) throw new RangeError('ROM 镜像过大');
     this.rom.set(rom);
     if(disk) this.disk.set(disk.slice(0,256));
   }
   input(string) {
-    for (const ch of string.slice(0,4096-this.queue.length)) this.queue.push(ch.charCodeAt(0));
+    const length=Math.min(string.length,4096-this.queue.length);
+    for(let i=0;i<length;i++) this.queue.push(string.charCodeAt(i));
   }
   peek(address,timer=0) {
     if(address<ROM_END) return this.rom[address];
@@ -36,7 +37,7 @@ export class Hardware {
     return address===IO.KEY ? this.queue.shift()??0 : this.peek(address,timer);
   }
   write(address,value) {
-    if(address<ROM_END) throw new Error('Write to ROM at '+hex(address));
+    if(address<ROM_END) throw new Error('尝试写入只读 ROM，地址 '+hex(address));
     if(address>=IO.SCREEN&&address<IO.SCREEN+this.screen.length) {
       this.screen[address-IO.SCREEN]=value;
       return;
@@ -49,12 +50,12 @@ export class Hardware {
       case IO.SCREEN_CLEAR: this.screen.fill(0); return;
       case IO.SCREEN_MODE: this.screenMode=Boolean(value); return;
       default:
-        if(address>=STACK_TOP) throw new Error('Unmapped write at '+hex(address));
+        if(address>=STACK_TOP) throw new Error('尝试写入未映射地址 '+hex(address));
         this.ram[address]=value;
     }
   }
   load(words) {
-    if(words.length>0x4000) throw new Error('Program exceeds user region');
+    if(words.length>0x4000) throw new Error('程序超出用户区容量');
     this.ram.fill(0,USER,USER+0x4000);
     this.ram.set(words,USER);
   }
@@ -116,17 +117,17 @@ export class CPU {
       switch(this.phase) {
         case 0:
           this.address=this.pc;
-          if(this.address>=STACK_TOP||this.address%2) throw new Error('Invalid instruction address '+hex(this.address));
+          if(this.address>=STACK_TOP||this.address%2) throw new Error('指令地址无效：'+hex(this.address));
           this.put(10,this.read(this.address,'FETCH'));
           this.operand=this.read(this.address+1,'FETCH');
           break;
         case 1: {
           const opcode=this.mode==='gates'?decoder(this.ir>>>8,8).indexOf(1):this.ir>>>8;
           this.ins=decode((opcode<<8)|(this.ir&255),this.operand);
-          if(!this.ins) throw new Error('Illegal opcode '+hex(this.ir>>>8,2));
+          if(!this.ins) throw new Error('非法操作码：'+hex(this.ir>>>8,2));
           const {name,mode}=this.ins;
           const valid=name==='LD'||name==='ST'||name==='LEA'?mode>=2:mode<2;
-          if(!valid) throw new Error('Illegal addressing mode');
+          if(!valid) throw new Error('非法寻址方式');
           this.events.push({control:'CU',value:this.ins.code});
           break;
         }
@@ -182,13 +183,13 @@ export class CPU {
     const address=mode===3?this.add(this.get(b),operand):operand;
     const put=(index,data)=>this.pending.push([index,data]);
     const push=data=>{
-      if(this.sp<=STACK_LOW) throw new Error('Stack overflow');
+      if(this.sp<=STACK_LOW) throw new Error('堆栈溢出');
       const next=this.add(this.sp,mask);
       this.write(next,data,'STACK-W');
       put(9,next);
     };
     const pop=()=>{
-      if(this.sp>=STACK_TOP) throw new Error('Stack underflow');
+      if(this.sp>=STACK_TOP) throw new Error('堆栈下溢');
       const data=this.read(this.sp,'STACK-R');
       put(9,this.add(this.sp,1));
       return data;
@@ -225,8 +226,8 @@ export class CPU {
       case 'JNC': if(!c) this.nextPC=value; break;
       case 'WAIT': this.waitAfterWriteback=true; break;
       case 'HALT': this.haltAfterWriteback=true; break;
-      case 'TRAP': throw new Error('Software trap '+hex(value));
-      default: throw new Error('Illegal instruction');
+      case 'TRAP': throw new Error('软件陷阱：'+hex(value));
+      default: throw new Error('非法指令');
     }
   }
 }
