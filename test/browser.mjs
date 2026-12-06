@@ -101,6 +101,55 @@ try {
   await contains(desktop.locator(terminal),'55');
   console.log('PASS Loom and Assembly, compilation artifacts, breakpoint, clock tick, ALU and memory');
 
+  await navigation.getByRole('link',{name:'系统总览',exact:true}).click();
+  await desktop.getByRole('link',{name:/从 13 \+ 7 看懂一条指令/}).click();
+  await desktop.getByRole('heading',{name:'动手实验 · 追踪 13 + 7'}).waitFor();
+  const lessonSource=await desktop.locator('[data-lesson-source]').textContent();
+  if(results) await desktop.screenshot({path:results+'/lesson.png',fullPage:true});
+  await desktop.locator('.lesson-intro').getByRole('link',{name:'Loom 编辑器'}).click();
+  const guide=desktop.locator('.field-guide');
+  const guideTerms=guide.locator('dl');
+  await guideTerms.waitFor({state:'hidden'});
+  await guide.locator('summary').press('Enter');
+  await contains(guideTerms,'抽象语法树');
+  await guide.locator('summary').press('Enter');
+  await guideTerms.waitFor({state:'hidden'});
+  await desktop.getByRole('textbox',{name:'Loom 源码'}).fill(lessonSource);
+  await desktop.getByRole('button',{name:'编译并运行'}).click();
+  await contains(desktop.locator(terminal),/run user\s+20\s+mwm>/);
+  await navigation.getByRole('link',{name:'执行追踪'}).click();
+  await desktop.getByRole('button',{name:'机器码'}).click();
+  const add=desktop.getByRole('row').filter({hasText:'ADD R1, R0'});
+  await contains(add,'0421 0000');
+  await add.getByRole('button',{name:'设置或取消断点 2010'}).click();
+  await desktop.getByRole('button',{name:'在入口断点停下'}).click();
+  await contains(desktop.locator('#status'),'断点已命中');
+  const pc=desktop.locator('[data-field=cpuSummary] .readout').filter({hasText:/^PC/});
+  await contains(pc,'2000');
+  await desktop.getByRole('button',{name:'运行',exact:true}).click();
+  await contains(pc,'2010');
+  await contains(desktop.locator('#status'),'断点已命中');
+  const tick=desktop.getByRole('button',{name:'单拍时钟'});
+  for(let i=0;i<3;i++) await tick.click();
+  await contains(desktop.locator('.pipeline .current'),'写回');
+  const r1=desktop.locator('#trace-stage [data-field=registers] .readout').filter({has:desktop.getByText('R1',{exact:true})});
+  assert.equal(await r1.locator('strong').textContent(),'000D');
+  await tick.click();
+  assert.equal(await r1.locator('strong').textContent(),'0014');
+  await desktop.getByRole('button',{name:'门级信号'}).click();
+  const bitZero=desktop.locator('#trace-stage tbody tr').first();
+  assert.deepEqual(await bitZero.locator('td').allTextContents(),['0','1','1','0','1','0','0','1']);
+  await navigation.getByRole('link',{name:'逻辑实验室'}).click();
+  await desktop.getByRole('button',{name:'串行进位加法器'}).click();
+  for(const [id,value] of [['#adder-a','13'],['#adder-b','7']]) {
+    const input=desktop.locator(id);
+    await input.fill(value);
+    await input.press('Tab');
+  }
+  for(let i=0;i<4;i++) await desktop.getByRole('button',{name:'推进一位'}).click();
+  await desktop.getByText('结果 4 · 进位 1 · 溢出 0').waitFor();
+  console.log('PASS guided 13 + 7 through source, breakpoint, writeback and ripple carry');
+
   const mobile=await browser.newPage({...devices['Pixel 7']});
   diagnostics(mobile);
   await mobile.goto(url);
@@ -122,6 +171,11 @@ try {
     await mobile.goto(new URL('#'+route,url).href);
     await mobile.getByRole('heading',{level:1}).waitFor();
     await noOverflow(mobile);
+    if(await mobile.locator('.field-guide').count()) {
+      await mobile.locator('.field-guide summary').tap();
+      await mobile.locator('.field-guide dl').waitFor();
+      await noOverflow(mobile);
+    }
   }
   console.log('PASS touch navigation, native Snake and every view at 320 px');
   assert.deepEqual(errors,[]);
