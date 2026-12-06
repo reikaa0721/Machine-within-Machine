@@ -2,6 +2,7 @@ import './style.css';
 import * as views from './views.js';
 import {nav,icon} from './content.js';
 import {Workstation,save} from './controller.js';
+import {CalculationShowcase} from './showcase.js';
 import {os} from './os.js';
 import {compile} from './compiler.js';
 import {assemble} from './assembler.js';
@@ -31,10 +32,16 @@ const routes={overview:views.overview,logic:views.logic,cpu:views.cpu,memory:vie
 
 $('#app').innerHTML=views.shell();
 const machine=new Workstation(update);
+const showcase=new CalculationShowcase(program=>{
+  runProgram(program,true);
+  traceStage=4;
+  location.hash='trace';
+});
 machine.resume();
 function navigate() {
   const next=location.hash.slice(1);
   if(next==='workspace') return;
+  showcase.detach();
   active=Object.hasOwn(routes,next)?next:'overview';
   $('#workspace').innerHTML=routes[active]();
   $('#breadcrumb').textContent=active==='overview'?'系统总览':nav.flatMap(group=>group.items).find(row=>row[0]===active)[1].toUpperCase();
@@ -59,6 +66,7 @@ function navigate() {
   }
   if($('#speed')) $('#speed').value=String(machine.speed);
   if($('#mode')) $('#mode').value=machine.cpu.mode;
+  if(active==='overview') showcase.attach($('#calculation-showcase'));
   update();
 }
 function closeMenu() {
@@ -255,7 +263,6 @@ function update() {
     let value='';
     if(field==='terminal') value=readTerminal();
     if(field==='cycles') value=cpu.cycles.toLocaleString('zh-CN');
-    if(field==='modeLabel') value=cpu.mode==='gates'?'门级路径':'快速路径';
     if(field==='screen') value=screen();
     if(field==='pipeline') value=Object.values(phaseLabels).map((label,i)=>'<div class="'+(cpu.phase===i?'current':'')+'"><small>0'+(i+1)+'</small>'+label+'</div>').join('');
     if(field==='registers') value=cpu.registers.map((word,i)=>valBox('R'+i,hex(word))).join('');

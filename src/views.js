@@ -3,6 +3,7 @@ import {apps} from './apps.js';
 import {ISA,hex} from './isa.js';
 import {gates} from './logic.js';
 import {fieldGuide,additionLesson} from './guide.js';
+import {calculationForm,calculationReadout,calculationTrace} from './showcase.js';
 import './silicon.js';
 
 export const escape=text=>String(text??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -32,23 +33,28 @@ const board=`<mwm-board class="board" role="group" aria-label="MWM-16 处理器�
   <div class="board-top"><span><b>+</b> 处理器封装示意</span><button class="board-zoom" type="button" aria-pressed="false">${icon('chip')} 芯片特写</button></div>
   <div class="board-anchor anchor-tl" aria-hidden="true"></div><div class="board-anchor anchor-tr" aria-hidden="true"></div>
   <div class="board-anchor anchor-bl" aria-hidden="true"></div><div class="board-anchor anchor-br" aria-hidden="true"></div>
-  <div class="board-bottom"><span><i></i><b data-field="modeLabel">快速路径</b></span><span>周期 <b data-field="cycles">0</b></span></div>
+  ${calculationReadout}
+  <div class="board-bottom"><span><i></i><b>MWM–16</b></span><span>演算周期 <b data-demo-cycle>0</b></span></div>
 </mwm-board>`;
 
 const consoleBody=`<div class="console-screen"><pre data-field="terminal"></pre></div>`;
 const stat=(key,value,sub)=>`<div class="spec"><span>${key}</span><strong>${value}</strong><small>${sub}</small></div>`;
 export const overview=()=>`
-  <section class="hero">
-    <div class="hero-copy">
-      <div class="eyebrow"><i></i> MWM-16 <span class="eyeline"></span> 系统总览</div>
-      <h1>机器中的<br>机器<span>.</span></h1>
-      <div class="hero-cn" lang="en">MACHINE WITHIN MACHINE</div>
-      <p>在浏览器里运行一台 16 位计算机。写下一行加法，跟着真实指令和电路信号，看它怎样算出答案。</p>
-      <div class="hero-actions">${link('打开终端','terminal','outline','terminal')}${link('追踪一次计算','trace','primary','trace')}</div>
-    </div>
-    ${board}
-  </section>
-  <div class="specs">${stat('字长','16 <em>位</em>','MWM-16 指令集')}${stat('地址空间','64K','按字寻址')}${stat('抽象层级','09','层层相连')}${stat('CPU 周期','<span data-field="cycles">0</span>','自 ROM 启动起')}</div>
+  <div id="calculation-showcase">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><i></i> MWM-16 <span class="eyeline"></span> 可编程虚拟计算机</div>
+        <h1>机器中的<br>机器<span>.</span></h1>
+        <div class="hero-cn" lang="en">MACHINE WITHIN MACHINE</div>
+        <p>改两个数字，看算式怎样变成指令、电路信号和屏幕上的答案。</p>
+        ${calculationForm}
+        <div class="hero-actions">${link('打开终端','terminal','outline','terminal')}${link('追踪一次计算','trace','plain','trace')}</div>
+      </div>
+      ${board}
+    </section>
+    ${calculationTrace}
+  </div>
+  <div class="specs">${stat('字长','16 <em>位</em>','MWM-16 指令集')}${stat('地址空间','64K','按字寻址')}${stat('抽象层级','09','层层相连')}${stat('工作台周期','<span data-field="cycles">0</span>','自工作台 ROM 启动起')}</div>
   <a href="#docs" class="lesson-entry">
     <span class="lesson-entry-icon">${icon('book')}</span>
     <span><strong>从 13 + 7 看懂一条指令</strong><small>写下算式，找出指令，再看进位如何传过电路。</small></span>

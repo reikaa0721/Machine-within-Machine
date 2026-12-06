@@ -181,8 +181,8 @@ function drawBoard(ctx,width,height,{x,y,magnification,activity}) {
 }
 
 
-function drawSignals(ctx,project,phase,activity) {
-  const intensity=activity==='RUNNING'?5.6:3.7;
+function drawSignals(ctx,project,phase,activity,highlight) {
+  const intensity=highlight?6.8:activity==='RUNNING'?5.6:3.7;
   ctx.lineCap='round';
   for(const {side,i,points} of tracks) {
     if((side+i)%5!==0) continue;
@@ -225,7 +225,6 @@ class SiliconBoard extends HTMLElement {
     this.listeners=listeners;
     const events={signal:listeners.signal};
     const status=document.querySelector('#status');
-    const cycles=this.querySelector('[data-field="cycles"]');
     let width=0,height=0,x=0,y=0,targetX=0,targetY=0,visible=false;
     let magnification=1,closeup=false,project,lastPose;
     let frame=0,last=0,clock=0,lastCycles=0;
@@ -233,8 +232,9 @@ class SiliconBoard extends HTMLElement {
       frame=0;
       if(!visible||document.hidden||!width||!height) return;
       const motion=!reducedMotion.matches;
-      const activity=status?.dataset.state??'';
-      const current=Number(cycles?.textContent.replaceAll(',',''))||0;
+      const stage=this.dataset.demoStage;
+      const activity=stage==='4'?'READY':stage?'RUNNING':status?.dataset.state??'';
+      const current=Number(this.dataset.demoCycles)||0;
       if(current>lastCycles) clock+=Math.min(current-lastCycles,720)*0.0015;
       lastCycles=current;
       if(motion&&time-last<30) {
@@ -257,7 +257,7 @@ class SiliconBoard extends HTMLElement {
       }
       ctx.clearRect(0,0,width,height);
       ctx.drawImage(cached,0,0,width,height);
-      if(motion) drawSignals(ctx,project,time*0.00029+clock,activity);
+      if(motion) drawSignals(ctx,project,time*(stage==='2'?0.00068:0.00029)+clock,activity,stage==='2'&&this.dataset.demoCarry==='1');
       if(motion) frame=requestAnimationFrame(render);
     };
     const wake=()=>{
@@ -283,6 +283,7 @@ class SiliconBoard extends HTMLElement {
     this.visibility.observe(this);
     this.statusObserver=new MutationObserver(wake);
     if(status) this.statusObserver.observe(status,{attributes:true,attributeFilter:['data-state']});
+    this.statusObserver.observe(this,{attributes:true,attributeFilter:['data-demo-stage','data-demo-cycles','data-demo-carry']});
     this.addEventListener('pointermove',event=>{
       if(!pointerTilt.matches||reducedMotion.matches) return;
       const box=this.getBoundingClientRect();

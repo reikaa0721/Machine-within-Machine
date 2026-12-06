@@ -31,6 +31,10 @@ try {
   assert.equal(await desktop.locator('html').getAttribute('lang'),'zh-CN');
   await desktop.getByRole('heading',{name:/机器中的/}).waitFor();
   await contains(desktop.locator(terminal),'ROM 启动完成');
+  await contains(desktop.locator('[data-demo-status]'),'终端输出 20');
+  assert.equal(await desktop.locator('[data-demo-output]').textContent(),'20');
+  assert.equal(await desktop.getByRole('button',{name:/第 0 位，结果 0，进位 1/}).getAttribute('aria-pressed'),'true');
+  assert.deepEqual(await desktop.locator('[data-demo-step-value]').allTextContents(),['13 + 7','ADD R1, R0','0014','R1 = 0014','20']);
   await desktop.evaluate(()=>document.fonts.ready);
   const board=desktop.getByRole('group',{name:'MWM-16 处理器封装示意图'});
   const boardCanvas=board.locator('canvas');
@@ -69,6 +73,10 @@ try {
   }
   await desktop.emulateMedia({reducedMotion:'no-preference'});
   console.log('PASS animated processor, keyboard zoom and reduced-motion rendering');
+  await desktop.getByRole('button',{name:'慢速重播'}).click();
+  await desktop.locator('[data-demo-stage="2"][data-state="current"]').waitFor();
+  await contains(desktop.locator('[data-demo-status]'),'终端输出 20');
+  assert.equal(await desktop.locator('[data-demo-encoding]').textContent(),'0421 0000');
   const navigation=desktop.getByRole('navigation',{name:'工作台导航'});
   await desktop.getByRole('link',{name:'打开终端'}).click();
   await submit(desktop,'help');
@@ -185,12 +193,32 @@ try {
   await desktop.getByText('结果 4 · 进位 1 · 溢出 0').waitFor();
   console.log('PASS guided 13 + 7 through source, breakpoint, writeback and ripple carry');
 
+  await desktop.emulateMedia({reducedMotion:'reduce'});
+  await navigation.getByRole('link',{name:'系统总览',exact:true}).click();
+  await desktop.getByRole('spinbutton',{name:'第一个数'}).fill('65535');
+  await desktop.getByRole('spinbutton',{name:'第二个数'}).fill('1');
+  await desktop.getByRole('button',{name:'运行计算'}).click();
+  await contains(desktop.locator('[data-demo-status]'),'终端输出 0。最高位有进位');
+  assert.equal(await desktop.locator('[data-demo-output]').textContent(),'0');
+  await desktop.getByRole('button',{name:/第 15 位，结果 0，进位 1/}).click();
+  await contains(desktop.locator('[data-demo-probe]'),'位 15 · 1 + 0 + 1 → 和 0 / 进位 1');
+  await desktop.getByRole('button',{name:'带到调试器'}).click();
+  await contains(desktop.locator('#status'),'断点已命中');
+  await desktop.getByRole('button',{name:'源码',exact:false}).click();
+  await contains(desktop.locator('#trace-stage .code-view'),'65535 + 1');
+  console.log('PASS automatic live addition, 16-bit carry and exact program handoff');
+
   const mobile=await browser.newPage({...devices['Pixel 7']});
   diagnostics(mobile);
   await mobile.goto(url);
   await contains(mobile.locator(terminal),'ROM 启动完成');
   await noOverflow(mobile);
   if(results) await mobile.screenshot({path:results+'/mobile.png',fullPage:true});
+  await contains(mobile.locator('[data-demo-output]'),'20');
+  await mobile.getByRole('spinbutton',{name:'第一个数'}).fill('2');
+  await mobile.getByRole('spinbutton',{name:'第二个数'}).fill('3');
+  await mobile.getByRole('button',{name:'运行计算'}).tap();
+  await contains(mobile.locator('[data-demo-status]'),'终端输出 5');
   const touchZoom=mobile.getByRole('button',{name:'芯片特写'});
   await touchZoom.tap();
   assert.equal(await touchZoom.getAttribute('aria-pressed'),'true');
